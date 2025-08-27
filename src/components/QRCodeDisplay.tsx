@@ -2,30 +2,30 @@ import React, { useEffect, useRef } from 'react'
 import QRCode from 'qrcode'
 
 interface QRCodeDisplayProps {
-  data: string
+  value: string
   size?: number
   className?: string
 }
 
-export function QRCodeDisplay({ data, size = 256, className }: QRCodeDisplayProps) {
+export function QRCodeDisplay({ value, size = 200, className = '' }: QRCodeDisplayProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null)
 
   useEffect(() => {
-    if (canvasRef.current && data) {
-      QRCode.toCanvas(canvasRef.current, data, {
+    if (canvasRef.current && value) {
+      QRCode.toCanvas(canvasRef.current, value, {
         width: size,
         margin: 2,
         color: {
-          dark: '#000000',
-          light: '#FFFFFF'
-        }
-      }).catch(console.error)
+          dark: '#1a1a1a',
+          light: '#ffffff',
+        },
+      })
     }
-  }, [data, size])
+  }, [value, size])
 
   return (
-    <div className={className}>
-      <canvas ref={canvasRef} className="border rounded-lg" />
+    <div className={`flex justify-center ${className}`}>
+      <canvas ref={canvasRef} className="border rounded-md" />
     </div>
   )
 }

@@ -1,163 +1,146 @@
 import React, { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useWallet } from '@solana/wallet-adapter-react'
-import { Calendar, MapPin, Users, DollarSign } from 'lucide-react'
-import { Button } from '../components/ui/Button'
-import { Input } from '../components/ui/Input'
-import { Card, CardContent, CardHeader, CardTitle } from '../components/ui/Card'
-import { useEventContext } from '../context/EventContext'
+import { Card } from '../components/Card'
+import { Button } from '../components/Button'
+import { Input } from '../components/Input'
+import { Calendar, MapPin, Users, Type } from 'lucide-react'
+import { CreateEventForm } from '../types'
+import { mockSupabase } from '../lib/supabase'
 
 export function CreateEvent() {
-  const navigate = useNavigate()
   const { publicKey } = useWallet()
-  const { createEvent } = useEventContext()
-  
-  const [formData, setFormData] = useState({
+  const navigate = useNavigate()
+  const [loading, setLoading] = useState(false)
+  const [form, setForm] = useState<CreateEventForm>({
     eventName: '',
     eventDate: '',
     eventLocation: '',
-    ticketSupply: '',
-    description: '',
-    ticketPrice: '',
+    ticketSupply: 100,
+    ticketType: 'General Admission',
   })
-  
-  const [isSubmitting, setIsSubmitting] = useState(false)
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
     if (!publicKey) return
 
-    setIsSubmitting(true)
-    
+    setLoading(true)
     try {
-      const event = createEvent({
+      const eventData = {
+        ...form,
         organizerWalletAddress: publicKey.toString(),
-        eventName: formData.eventName,
-        eventDate: new Date(formData.eventDate),
-        eventLocation: formData.eventLocation,
-        ticketSupply: parseInt(formData.ticketSupply),
-        description: formData.description,
-        ticketPrice: formData.ticketPrice ? parseFloat(formData.ticketPrice) : undefined,
-      })
-      
-      navigate(`/event/${event.eventId}`)
+        mintedTicketCount: 0,
+        createdAt: new Date().toISOString(),
+        updatedAt: new Date().toISOString(),
+      }
+
+      const { data, error } = await mockSupabase.createEvent(eventData)
+      if (error) throw error
+
+      navigate(`/event/${data.eventId}`)
     } catch (error) {
       console.error('Error creating event:', error)
     } finally {
-      setIsSubmitting(false)
+      setLoading(false)
     }
   }
 
-  const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
-    setFormData(prev => ({
-      ...prev,
-      [e.target.name]: e.target.value
-    }))
+  const handleChange = (field: keyof CreateEventForm, value: string | number) => {
+    setForm(prev => ({ ...prev, [field]: value }))
+  }
+
+  if (!publicKey) {
+    return (
+      <div className="text-center py-12">
+        <h1 className="text-3xl font-semibold text-textPrimary mb-4">Create Event</h1>
+        <p className="text-textSecondary">Connect your wallet to create an event</p>
+      </div>
+    )
   }
 
   return (
     <div className="max-w-2xl mx-auto">
       <div className="mb-8">
-        <h1 className="text-display mb-2">Create New Event</h1>
-        <p className="text-body text-textSecondary">
-          Set up your event details and start minting Solana NFT tickets
-        </p>
+        <h1 className="text-3xl font-semibold text-textPrimary mb-2">Create New Event</h1>
+        <p className="text-textSecondary">Set up your Solana-based ticket event</p>
       </div>
 
       <Card>
-        <CardHeader>
-          <CardTitle>Event Details</CardTitle>
-        </CardHeader>
-        <CardContent>
-          <form onSubmit={handleSubmit} className="space-y-6">
-            <Input
-              label="Event Name"
-              name="eventName"
-              value={formData.eventName}
-              onChange={handleChange}
-              placeholder="Enter event name"
+        <form onSubmit={handleSubmit} className="space-y-6">
+          <Input
+            label="Event Name"
+            type="text"
+            placeholder="Enter event name"
+            value={form.eventName}
+            onChange={(e) => handleChange('eventName', e.target.value)}
+            icon={<Type className="h-4 w-4" />}
+            required
+          />
+
+          <Input
+            label="Event Date & Time"
+            type="datetime-local"
+            value={form.eventDate}
+            onChange={(e) => handleChange('eventDate', e.target.value)}
+            icon={<Calendar className="h-4 w-4" />}
+            required
+          />
+
+          <Input
+            label="Event Location"
+            type="text"
+            placeholder="Enter event location"
+            value={form.eventLocation}
+            onChange={(e) => handleChange('eventLocation', e.target.value)}
+            icon={<MapPin className="h-4 w-4" />}
+            required
+          />
+
+          <Input
+            label="Ticket Supply"
+            type="number"
+            min="1"
+            value={form.ticketSupply}
+            onChange={(e) => handleChange('ticketSupply', parseInt(e.target.value))}
+            icon={<Users className="h-4 w-4" />}
+            required
+          />
+
+          <div className="space-y-2">
+            <label className="text-sm font-medium text-textPrimary">
+              Ticket Type
+            </label>
+            <select
+              value={form.ticketType}
+              onChange={(e) => handleChange('ticketType', e.target.value)}
+              className="input"
               required
-              className="w-full"
-            />
+            >
+              <option value="General Admission">General Admission</option>
+              <option value="VIP">VIP</option>
+              <option value="Early Bird">Early Bird</option>
+              <option value="Student">Student</option>
+            </select>
+          </div>
 
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              <Input
-                label="Event Date & Time"
-                name="eventDate"
-                type="datetime-local"
-                value={formData.eventDate}
-                onChange={handleChange}
-                required
-                className="w-full"
-              />
-              
-              <Input
-                label="Ticket Supply"
-                name="ticketSupply"
-                type="number"
-                value={formData.ticketSupply}
-                onChange={handleChange}
-                placeholder="Number of tickets"
-                min="1"
-                required
-                className="w-full"
-              />
-            </div>
-
-            <Input
-              label="Event Location"
-              name="eventLocation"
-              value={formData.eventLocation}
-              onChange={handleChange}
-              placeholder="Event venue or location"
-              required
-              className="w-full"
-            />
-
-            <div>
-              <label className="text-sm font-medium text-textPrimary mb-2 block">
-                Event Description
-              </label>
-              <textarea
-                name="description"
-                value={formData.description}
-                onChange={handleChange}
-                placeholder="Describe your event..."
-                rows={4}
-                className="flex w-full rounded-md border border-gray-300 bg-surface px-3 py-2 text-sm placeholder:text-textSecondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2"
-              />
-            </div>
-
-            <Input
-              label="Ticket Price (Optional)"
-              name="ticketPrice"
-              type="number"
-              step="0.01"
-              value={formData.ticketPrice}
-              onChange={handleChange}
-              placeholder="0.00"
-              className="w-full"
-            />
-
-            <div className="flex gap-4 pt-4">
-              <Button
-                type="button"
-                variant="secondary"
-                onClick={() => navigate('/')}
-                className="flex-1"
-              >
-                Cancel
-              </Button>
-              <Button
-                type="submit"
-                disabled={isSubmitting}
-                className="flex-1"
-              >
-                {isSubmitting ? 'Creating...' : 'Create Event'}
-              </Button>
-            </div>
-          </form>
-        </CardContent>
+          <div className="flex space-x-4">
+            <Button 
+              type="button" 
+              variant="secondary" 
+              onClick={() => navigate('/')}
+              className="flex-1"
+            >
+              Cancel
+            </Button>
+            <Button 
+              type="submit" 
+              disabled={loading}
+              className="flex-1"
+            >
+              {loading ? 'Creating...' : 'Create Event'}
+            </Button>
+          </div>
+        </form>
       </Card>
     </div>
   )

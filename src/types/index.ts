@@ -2,15 +2,12 @@ export interface Event {
   eventId: string
   organizerWalletAddress: string
   eventName: string
-  eventDate: Date
+  eventDate: string
   eventLocation: string
   ticketSupply: number
   mintedTicketCount: number
-  createdAt: Date
-  updatedAt: Date
-  imageUrl?: string
-  description?: string
-  ticketPrice?: number
+  createdAt: string
+  updatedAt: string
 }
 
 export interface Ticket {
@@ -20,23 +17,14 @@ export interface Ticket {
   nftMintAddress: string
   qrCodeData: string
   isScanned: boolean
-  scannedAt?: Date
-  createdAt: Date
-  ticketType?: string
-  holderName?: string
+  scannedAt?: string
+  createdAt: string
 }
 
-export interface TicketClaimData {
-  claimId: string
-  eventId: string
+export interface CreateEventForm {
+  eventName: string
+  eventDate: string
+  eventLocation: string
+  ticketSupply: number
   ticketType: string
-  expiresAt: Date
-  isUsed: boolean
-}
-
-export interface ScanResult {
-  isValid: boolean
-  ticket?: Ticket
-  event?: Event
-  message: string
 }

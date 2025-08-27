@@ -7,18 +7,12 @@ export default {
   theme: {
     extend: {
       colors: {
-        primary: "hsl(240 80% 50%)",
-        accent: "hsl(175 80% 45%)",
-        bg: "hsla(220 15% 98% / 1)",
-        surface: "hsl(0 0% 100%)",
-        textPrimary: "hsl(220 15% 15%)",
-        textSecondary: "hsl(220 15% 40%)",
-      },
-      fontSize: {
-        display: ['3rem', { lineHeight: '1', fontWeight: '700' }],
-        headline: ['1.875rem', { lineHeight: '2.25rem', fontWeight: '600' }],
-        body: ['1rem', { lineHeight: '1.75rem', fontWeight: '400' }],
-        caption: ['0.875rem', { lineHeight: '1', fontWeight: '500' }],
+        primary: 'hsl(240 80% 50%)',
+        accent: 'hsl(175 80% 45%)',
+        bg: 'hsla(220 15% 98% / 1)',
+        surface: 'hsl(0 0% 100%)',
+        textPrimary: 'hsl(220 15% 15%)',
+        textSecondary: 'hsl(220 15% 40%)',
       },
       borderRadius: {
         'sm': '4px',
@@ -46,7 +40,7 @@ export default {
           '100%': { opacity: '1' },
         },
         slideUp: {
-          '0%': { transform: 'translateY(10px)', opacity: '0' },
+          '0%': { transform: 'translateY(16px)', opacity: '0' },
           '100%': { transform: 'translateY(0)', opacity: '1' },
         },
       },

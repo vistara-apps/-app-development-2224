@@ -1,212 +1,237 @@
-import React, { useState } from 'react'
+import React, { useEffect, useState } from 'react'
 import { useParams, Link } from 'react-router-dom'
-import { Calendar, MapPin, Users, Share2, QrCode, Copy, Check } from 'lucide-react'
-import { Button } from '../components/ui/Button'
-import { Card, CardContent, CardHeader, CardTitle } from '../components/ui/Card'
+import { useWallet } from '@solana/wallet-adapter-react'
+import { Card } from '../components/Card'
+import { Button } from '../components/Button'
 import { QRCodeDisplay } from '../components/QRCodeDisplay'
-import { useEventContext } from '../context/EventContext'
-import { formatDate, generateClaimId } from '../lib/utils'
+import { Calendar, MapPin, Users, Share2, Ticket as TicketIcon } from 'lucide-react'
+import { Event, Ticket } from '../types'
+import { mockSupabase } from '../lib/supabase'
+import { mockSolana } from '../lib/solana'
 
 export function EventDetails() {
   const { eventId } = useParams<{ eventId: string }>()
-  const { getEvent, getEventTickets, createClaimLink } = useEventContext()
-  const [claimLinks, setClaimLinks] = useState<string[]>([])
-  const [copiedIndex, setCopiedIndex] = useState<number | null>(null)
+  const { publicKey } = useWallet()
+  const [event, setEvent] = useState<Event | null>(null)
+  const [tickets, setTickets] = useState<Ticket[]>([])
+  const [loading, setLoading] = useState(false)
+  const [minting, setMinting] = useState(false)
 
-  const event = eventId ? getEvent(eventId) : undefined
-  const tickets = eventId ? getEventTickets(eventId) : []
+  useEffect(() => {
+    if (eventId) {
+      loadEventDetails()
+      loadTickets()
+    }
+  }, [eventId])
 
-  if (!event) {
+  const loadEventDetails = async () => {
+    if (!eventId) return
+    
+    setLoading(true)
+    try {
+      const { data, error } = await mockSupabase.getEvent(eventId)
+      if (error) throw error
+      setEvent(data)
+    } catch (error) {
+      console.error('Error loading event:', error)
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  const loadTickets = async () => {
+    if (!eventId) return
+    
+    try {
+      const { data, error } = await mockSupabase.getTickets(eventId)
+      if (error) throw error
+      setTickets(data || [])
+    } catch (error) {
+      console.error('Error loading tickets:', error)
+    }
+  }
+
+  const mintTickets = async () => {
+    if (!event || !publicKey) return
+
+    setMinting(true)
+    try {
+      // Create batch of tickets
+      const ticketCount = 10 // Mint 10 tickets at a time
+      const newTickets = []
+
+      for (let i = 0; i < ticketCount; i++) {
+        const result = await mockSolana.mintTicketNFT(event, publicKey.toString())
+        
+        if (result.success) {
+          const qrCodeData = mockSolana.generateQRCodeData(
+            crypto.randomUUID(),
+            event.eventId
+          )
+
+          const ticketData = {
+            eventId: event.eventId,
+            mintedToWallet: '',
+            nftMintAddress: result.nftMintAddress,
+            qrCodeData,
+            isScanned: false,
+            createdAt: new Date().toISOString(),
+          }
+
+          const { data } = await mockSupabase.createTicket(ticketData)
+          if (data) newTickets.push(data)
+        }
+      }
+
+      setTickets(prev => [...prev, ...newTickets])
+      
+      // Update event minted count
+      if (event) {
+        setEvent(prev => prev ? {
+          ...prev,
+          mintedTicketCount: prev.mintedTicketCount + newTickets.length
+        } : null)
+      }
+    } catch (error) {
+      console.error('Error minting tickets:', error)
+    } finally {
+      setMinting(false)
+    }
+  }
+
+  const copyClaimLink = () => {
+    const claimLink = `${window.location.origin}/claim/${eventId}`
+    navigator.clipboard.writeText(claimLink)
+    alert('Claim link copied to clipboard!')
+  }
+
+  if (loading || !event) {
     return (
-      <div className="text-center py-12">
-        <h1 className="text-headline mb-4">Event Not Found</h1>
-        <p className="text-textSecondary mb-6">The event you're looking for doesn't exist.</p>
-        <Link to="/">
-          <Button>Back to Dashboard</Button>
-        </Link>
+      <div className="text-center py-8">
+        <p className="text-textSecondary">Loading event...</p>
       </div>
     )
   }
 
-  const handleGenerateClaimLink = () => {
-    const claimData = createClaimLink(event.eventId, 'General Admission')
-    const claimUrl = `${window.location.origin}/claim/${claimData.claimId}`
-    setClaimLinks(prev => [...prev, claimUrl])
-  }
-
-  const handleCopyLink = async (link: string, index: number) => {
-    try {
-      await navigator.clipboard.writeText(link)
-      setCopiedIndex(index)
-      setTimeout(() => setCopiedIndex(null), 2000)
-    } catch (error) {
-      console.error('Failed to copy link:', error)
-    }
-  }
-
-  const scannedTickets = tickets.filter(t => t.isScanned).length
-  const progressPercentage = (tickets.length / event.ticketSupply) * 100
-
   return (
     <div className="space-y-8">
-      {/* Event Header */}
-      <div className="flex justify-between items-start">
+      <div className="flex items-start justify-between">
         <div>
-          <h1 className="text-display mb-2">{event.eventName}</h1>
-          <div className="flex items-center gap-6 text-textSecondary">
-            <div className="flex items-center gap-2">
+          <h1 className="text-3xl font-semibold text-textPrimary mb-2">
+            {event.eventName}
+          </h1>
+          <div className="space-y-2">
+            <div className="flex items-center space-x-2 text-textSecondary">
               <Calendar className="h-4 w-4" />
-              <span>{formatDate(event.eventDate)}</span>
+              <span>{new Date(event.eventDate).toLocaleString()}</span>
             </div>
-            <div className="flex items-center gap-2">
+            <div className="flex items-center space-x-2 text-textSecondary">
               <MapPin className="h-4 w-4" />
               <span>{event.eventLocation}</span>
             </div>
+            <div className="flex items-center space-x-2 text-textSecondary">
+              <Users className="h-4 w-4" />
+              <span>{event.mintedTicketCount} / {event.ticketSupply} tickets minted</span>
+            </div>
           </div>
-          {event.description && (
-            <p className="text-body text-textSecondary mt-4">{event.description}</p>
-          )}
         </div>
-        <div className="flex gap-3">
-          <Button onClick={handleGenerateClaimLink} className="flex items-center gap-2">
-            <Share2 className="h-4 w-4" />
-            Generate Claim Link
+        
+        <div className="flex space-x-4">
+          <Button variant="outline" onClick={copyClaimLink}>
+            <Share2 className="h-4 w-4 mr-2" />
+            Copy Claim Link
+          </Button>
+          <Button 
+            onClick={mintTickets} 
+            disabled={minting || event.mintedTicketCount >= event.ticketSupply}
+          >
+            <TicketIcon className="h-4 w-4 mr-2" />
+            {minting ? 'Minting...' : 'Mint Tickets'}
           </Button>
         </div>
       </div>
 
-      {/* Stats Grid */}
-      <div className="grid grid-cols-1 md:grid-cols-4 gap-6">
-        <Card>
-          <CardHeader className="pb-2">
-            <CardTitle className="text-sm font-medium">Total Supply</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <div className="text-2xl font-bold">{event.ticketSupply}</div>
-          </CardContent>
-        </Card>
-        
-        <Card>
-          <CardHeader className="pb-2">
-            <CardTitle className="text-sm font-medium">Tickets Minted</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <div className="text-2xl font-bold">{tickets.length}</div>
-          </CardContent>
-        </Card>
-        
-        <Card>
-          <CardHeader className="pb-2">
-            <CardTitle className="text-sm font-medium">Tickets Scanned</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <div className="text-2xl font-bold">{scannedTickets}</div>
-          </CardContent>
-        </Card>
-        
-        <Card>
-          <CardHeader className="pb-2">
-            <CardTitle className="text-sm font-medium">Attendance Rate</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <div className="text-2xl font-bold">
-              {tickets.length > 0 ? Math.round((scannedTickets / tickets.length) * 100) : 0}%
+      <div className="grid gap-6 lg:grid-cols-3">
+        <div className="lg:col-span-2">
+          <Card>
+            <h3 className="text-xl font-semibold text-textPrimary mb-4">Event Statistics</h3>
+            
+            <div className="grid gap-4 md:grid-cols-3">
+              <div className="text-center p-4 bg-gray-50 rounded-lg">
+                <div className="text-2xl font-bold text-primary">{event.ticketSupply}</div>
+                <div className="text-sm text-textSecondary">Total Supply</div>
+              </div>
+              <div className="text-center p-4 bg-gray-50 rounded-lg">
+                <div className="text-2xl font-bold text-accent">{event.mintedTicketCount}</div>
+                <div className="text-sm text-textSecondary">Minted</div>
+              </div>
+              <div className="text-center p-4 bg-gray-50 rounded-lg">
+                <div className="text-2xl font-bold text-textSecondary">
+                  {event.ticketSupply - event.mintedTicketCount}
+                </div>
+                <div className="text-sm text-textSecondary">Remaining</div>
+              </div>
             </div>
-          </CardContent>
-        </Card>
+
+            <div className="mt-6">
+              <div className="w-full bg-gray-200 rounded-full h-3">
+                <div 
+                  className="bg-primary h-3 rounded-full transition-all duration-300"
+                  style={{ 
+                    width: `${(event.mintedTicketCount / event.ticketSupply) * 100}%` 
+                  }}
+                />
+              </div>
+              <p className="text-sm text-textSecondary mt-2">
+                {Math.round((event.mintedTicketCount / event.ticketSupply) * 100)}% tickets minted
+              </p>
+            </div>
+          </Card>
+        </div>
+
+        <div>
+          <Card>
+            <h3 className="text-xl font-semibold text-textPrimary mb-4">Claim Link QR Code</h3>
+            <QRCodeDisplay 
+              value={`${window.location.origin}/claim/${eventId}`}
+              size={200}
+              className="mb-4"
+            />
+            <p className="text-sm text-textSecondary text-center">
+              Share this QR code for attendees to claim tickets
+            </p>
+          </Card>
+        </div>
       </div>
 
-      {/* Progress Bar */}
-      <Card>
-        <CardContent className="p-6">
-          <div className="flex justify-between items-center mb-2">
-            <span className="text-sm font-medium">Ticket Sales Progress</span>
-            <span className="text-sm text-textSecondary">
-              {tickets.length} / {event.ticketSupply} sold
-            </span>
-          </div>
-          <div className="w-full bg-gray-200 rounded-full h-2">
-            <div 
-              className="bg-primary h-2 rounded-full transition-all duration-300"
-              style={{ width: `${Math.min(progressPercentage, 100)}%` }}
-            />
-          </div>
-        </CardContent>
-      </Card>
-
-      {/* Claim Links */}
-      {claimLinks.length > 0 && (
+      {tickets.length > 0 && (
         <Card>
-          <CardHeader>
-            <CardTitle>Generated Claim Links</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <div className="space-y-3">
-              {claimLinks.map((link, index) => (
-                <div key={index} className="flex items-center gap-3 p-3 bg-gray-50 rounded-lg">
-                  <div className="flex-1 font-mono text-sm break-all">
-                    {link}
-                  </div>
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    onClick={() => handleCopyLink(link, index)}
-                    className="flex items-center gap-2"
-                  >
-                    {copiedIndex === index ? (
-                      <Check className="h-4 w-4" />
-                    ) : (
-                      <Copy className="h-4 w-4" />
-                    )}
-                    {copiedIndex === index ? 'Copied!' : 'Copy'}
-                  </Button>
+          <h3 className="text-xl font-semibold text-textPrimary mb-4">
+            Minted Tickets ({tickets.length})
+          </h3>
+          <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+            {tickets.slice(0, 6).map((ticket) => (
+              <div 
+                key={ticket.ticketId} 
+                className="p-4 border rounded-lg bg-gray-50"
+              >
+                <div className="text-sm font-medium text-textPrimary mb-2">
+                  Ticket #{ticket.ticketId.slice(0, 8)}...
                 </div>
-              ))}
-            </div>
+                <div className="text-xs text-textSecondary space-y-1">
+                  <div>NFT: {ticket.nftMintAddress.slice(0, 12)}...</div>
+                  <div>Status: {ticket.isScanned ? 'Scanned' : 'Available'}</div>
+                </div>
+              </div>
+            ))}
+          </div>
+          {tickets.length > 6 && (
             <p className="text-sm text-textSecondary mt-4">
-              Share these links with attendees so they can claim their tickets.
+              And {tickets.length - 6} more tickets...
             </p>
-          </CardContent>
+          )}
         </Card>
       )}
-
-      {/* Recent Tickets */}
-      <Card>
-        <CardHeader>
-          <CardTitle>Recent Tickets</CardTitle>
-        </CardHeader>
-        <CardContent>
-          {tickets.length === 0 ? (
-            <div className="text-center py-8">
-              <QrCode className="h-12 w-12 text-textSecondary mx-auto mb-4" />
-              <p className="text-textSecondary">No tickets minted yet</p>
-            </div>
-          ) : (
-            <div className="space-y-3">
-              {tickets.slice(-5).reverse().map((ticket) => (
-                <div key={ticket.ticketId} className="flex items-center justify-between p-3 border rounded-lg">
-                  <div>
-                    <p className="font-medium">Ticket #{ticket.ticketId.slice(0, 8)}</p>
-                    <p className="text-sm text-textSecondary">
-                      Minted to: {ticket.mintedToWallet.slice(0, 8)}...{ticket.mintedToWallet.slice(-8)}
-                    </p>
-                  </div>
-                  <div className="text-right">
-                    <p className={`text-sm font-medium ${ticket.isScanned ? 'text-green-600' : 'text-orange-600'}`}>
-                      {ticket.isScanned ? 'Scanned' : 'Active'}
-                    </p>
-                    {ticket.scannedAt && (
-                      <p className="text-xs text-textSecondary">
-                        {formatDate(ticket.scannedAt)}
-                      </p>
-                    )}
-                  </div>
-                </div>
-              ))}
-            </div>
-          )}
-        </CardContent>
-      </Card>
     </div>
   )
 }

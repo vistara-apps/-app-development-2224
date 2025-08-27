@@ -1,26 +1,25 @@
 import React from 'react'
-import { Routes, Route } from 'react-router-dom'
-import { Layout } from './components/Layout'
+import { BrowserRouter as Router, Routes, Route } from 'react-router-dom'
+import { AppShell } from './components/AppShell'
 import { Dashboard } from './pages/Dashboard'
 import { CreateEvent } from './pages/CreateEvent'
 import { EventDetails } from './pages/EventDetails'
-import { TicketClaim } from './pages/TicketClaim'
-import { Scanner } from './pages/Scanner'
-import { EventProvider } from './context/EventContext'
+import { ScanTicket } from './pages/ScanTicket'
+import { ClaimTicket } from './pages/ClaimTicket'
 
 function App() {
   return (
-    <EventProvider>
-      <Layout>
+    <Router>
+      <AppShell>
         <Routes>
           <Route path="/" element={<Dashboard />} />
           <Route path="/create-event" element={<CreateEvent />} />
           <Route path="/event/:eventId" element={<EventDetails />} />
-          <Route path="/claim/:claimId" element={<TicketClaim />} />
-          <Route path="/scanner" element={<Scanner />} />
+          <Route path="/scan" element={<ScanTicket />} />
+          <Route path="/claim/:eventId" element={<ClaimTicket />} />
         </Routes>
-      </Layout>
-    </EventProvider>
+      </AppShell>
+    </Router>
   )
 }
 
