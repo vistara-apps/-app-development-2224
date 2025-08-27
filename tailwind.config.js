@@ -13,8 +13,12 @@ export default {
         surface: "hsl(0 0% 100%)",
         textPrimary: "hsl(220 15% 15%)",
         textSecondary: "hsl(220 15% 40%)",
-        border: "hsl(220 15% 90%)",
-        muted: "hsl(220 15% 95%)",
+      },
+      fontSize: {
+        display: ['3rem', { lineHeight: '1', fontWeight: '700' }],
+        headline: ['1.875rem', { lineHeight: '2.25rem', fontWeight: '600' }],
+        body: ['1rem', { lineHeight: '1.75rem', fontWeight: '400' }],
+        caption: ['0.875rem', { lineHeight: '1', fontWeight: '500' }],
       },
       borderRadius: {
         'sm': '4px',
@@ -42,8 +46,8 @@ export default {
           '100%': { opacity: '1' },
         },
         slideUp: {
-          '0%': { opacity: '0', transform: 'translateY(20px)' },
-          '100%': { opacity: '1', transform: 'translateY(0)' },
+          '0%': { transform: 'translateY(10px)', opacity: '0' },
+          '100%': { transform: 'translateY(0)', opacity: '1' },
         },
       },
     },
